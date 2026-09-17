@@ -22,6 +22,9 @@ public class LifecycleEvents {
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             NATSPlayerDataBridge.setServer(server);
 
+            // Start the shared NATS connection (formerly NATS-Fabric's own onInitialize hook)
+            NatsManager.getInstance().connect();
+
             // Centralized Async Initialization (Watchdog)
             StorageLifecycleManager.getInstance().scheduleInitialization(server);
         });
@@ -48,9 +51,17 @@ public class LifecycleEvents {
                 }
             }
 
-            // Signal to NATS-Fabric that this mod is done — safe to close the connection
+            // Signal that this mod is done — safe to close the connection
             NatsManager.getInstance().deregisterClient(NATSPlayerDataBridge.MOD_ID);
             NATSPlayerDataBridge.setServer(null);
+        });
+
+        // Close the shared NATS connection last (formerly NATS-Fabric's own SERVER_STOPPED hook).
+        // Kept as a separate, later-firing stage from SERVER_STOPPING above — collapsing the two
+        // previously caused an ordering deadlock with dependent mods still draining their data.
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            NatsManager.LOGGER.info("[NATS-Lib] Server stopped. Initiating clean library shutdown...");
+            NatsManager.getInstance().shutdown();
         });
 
         // Periodic auto-save synchronisation

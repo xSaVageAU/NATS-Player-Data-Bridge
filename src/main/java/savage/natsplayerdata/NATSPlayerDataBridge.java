@@ -65,12 +65,16 @@ public class NATSPlayerDataBridge implements ModInitializer {
 		HandshakeEvents.register();
 		BridgeCommands.register();
 
-		// Register with NATS-Fabric shutdown coordination.
-		// Tells the library to wait for this mod to finish pushing data before closing.
-		// 30s minimum: allows time to drain all online players' data on shutdown.
-		savage.natsfabric.NatsManager.getInstance().registerClient(MOD_ID, 30);
+		// Bootstrap the shared NATS connection manager (formerly the separate NATS-Fabric mod)
+		savage.natsfabric.NatsManager.LOGGER.info("[NATS-Lib] Initializing Core NATS Library");
+		savage.natsfabric.NatsManager nats = savage.natsfabric.NatsManager.getInstance();
 
-		// Register NATS-Fabric connection recovery hook
+		// Register with NATS shutdown coordination.
+		// Tells the manager to wait for this mod to finish pushing data before closing.
+		// 30s minimum: allows time to drain all online players' data on shutdown.
+		nats.registerClient(MOD_ID, 30);
+
+		// Register NATS connection recovery hook
 		savage.natsfabric.event.NatsConnectionEvents.RECONNECTED.register((conn) -> {
 			LOGGER.info("Cluster: NATS connection RESTORED. Re-arming RPC and reconciling local vault...");
 			
@@ -83,6 +87,7 @@ public class NATSPlayerDataBridge implements ModInitializer {
 			savage.natsplayerdata.storage.StorageLifecycleManager.getInstance().reconcileLocalVault();
 		});
 
+		savage.natsfabric.NatsManager.LOGGER.info("[NATS-Lib] Core Library Ready");
 		LOGGER.info("NATS Player Data Bridge: Binary CBOR engine ready.");
 	}
 }
