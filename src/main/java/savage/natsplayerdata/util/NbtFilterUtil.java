@@ -8,6 +8,7 @@ public class NbtFilterUtil {
 
     /**
      * Filters the CompoundTag based on the BridgeConfig.
+     * The data version is always kept, because the data cannot be upgraded safely without it.
      */
     public static void filterNbt(CompoundTag tag) {
         BridgeConfig config = NATSPlayerDataBridge.getConfig();
@@ -19,7 +20,7 @@ public class NbtFilterUtil {
                 var whitelist = java.util.Set.copyOf(config.filterKeys);
                 var keys = new java.util.HashSet<>(tag.keySet());
                 for (String key : keys) {
-                    if (!whitelist.contains(key)) {
+                    if (!whitelist.contains(key) && !key.equals(DataVersionUtil.KEY)) {
                         tag.remove(key);
                     }
                 }
@@ -27,7 +28,9 @@ public class NbtFilterUtil {
             case "blacklist" -> {
                 // Blacklist Mode: sync everything except keys in filterKeys
                 for (String key : config.filterKeys) {
-                    tag.remove(key);
+                    if (!key.equals(DataVersionUtil.KEY)) {
+                        tag.remove(key);
+                    }
                 }
             }
             default -> NATSPlayerDataBridge.LOGGER.warn("Unknown filter mode: {}", config.filterMode);
