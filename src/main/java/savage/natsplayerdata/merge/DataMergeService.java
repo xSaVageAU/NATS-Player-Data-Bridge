@@ -11,6 +11,7 @@ import savage.natsplayerdata.model.PlayerDataBundle;
 import savage.natsplayerdata.storage.DataStorage;
 import savage.natsplayerdata.storage.SessionStorage;
 import savage.natsplayerdata.util.BundlePacker;
+import savage.natsplayerdata.util.DataVersionUtil;
 import savage.natsplayerdata.util.LocalDiskIO;
 import savage.natsplayerdata.util.Serialization;
 import savage.natsplayerdata.sync.SyncService;
@@ -154,6 +155,11 @@ public class DataMergeService {
             // 2. Load the current local base data from disk
             CompoundTag finalTag = LocalDiskIO.readLocalNbt(uuid, server);
 
+            // 2b. Upgrade both to the current version BEFORE merging. They can come from different
+            // Minecraft versions, so one version number cannot describe the merged result.
+            natsTag = DataVersionUtil.upgradeSynced(natsTag, server.getFixerUpper());
+            finalTag = DataVersionUtil.upgradeLocal(finalTag, server.getFixerUpper());
+
             // 3. Merge: Synced NATS keys overwrite local data
             for (String key : natsTag.keySet()) {
                 finalTag.put(key, natsTag.get(key));
@@ -187,18 +193,13 @@ public class DataMergeService {
                 }
             }
 
-            // 4. Update the combined result to current version
-            int version = net.minecraft.nbt.NbtUtils.getDataVersion(finalTag);
-            finalTag = net.minecraft.util.datafix.DataFixTypes.PLAYER.updateToCurrentVersion(server.getFixerUpper(),
-                    finalTag, version);
-
-            // 5. Write combined GZIPPED NBT back to disk (Vanilla compatibility)
+            // 4. Write combined GZIPPED NBT back to disk (Vanilla compatibility)
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             NbtIo.writeCompressed(finalTag, bos);
             LocalDiskIO.writeBinary(server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(uuid + ".dat"),
                     bos.toByteArray());
 
-            // 6. Write Stats and Advancements only if enabled AND data was actually synced
+            // 5. Write Stats and Advancements only if enabled AND data was actually synced
             if ((config == null || config.syncStats) && !bundle.stats().isEmpty()) {
                 LocalDiskIO.writeText(server.getWorldPath(LevelResource.PLAYER_STATS_DIR).resolve(uuid + ".json"),
                         Serialization.JSON.writeValueAsString(bundle.stats()));
@@ -213,6 +214,12 @@ public class DataMergeService {
             NATSPlayerDataBridge.debugLog("Cluster: Applied NATS bundle merge for {}", uuid);
 
             return java.util.Optional.of(finalTag);
+        } catch (DataVersionUtil.NewerDataException e) {
+            // Rethrow so Minecraft refuses the login. Returning empty would load the old local file instead,
+            // which could duplicate or lose items.
+            NATSPlayerDataBridge.LOGGER.error("Cluster: Refusing login for {} - {}. Update this server first.", uuid,
+                    e.getMessage());
+            throw e;
         } catch (Exception e) {
             NATSPlayerDataBridge.LOGGER.error("Sync Error: Failed to unpack bundle for {}: {}", uuid, e.getMessage());
             return java.util.Optional.empty();
