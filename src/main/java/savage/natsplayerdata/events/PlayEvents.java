@@ -19,7 +19,10 @@ public class PlayEvents {
         // Handle player disconnects (Normal logout saving)
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             NATSPlayerDataBridge.debugLog("ServerPlayConnectionEvents.DISCONNECT Triggered!");
-            
+
+            // Drop any open admin-dialog navigation stack for this player.
+            NATSPlayerDataBridge.ROUTER.forget(handler.getPlayer());
+
             // If the server is stopping, the Lifecycle listener handles the final save.
             if (NATSPlayerDataBridge.isStopping()) return;
 

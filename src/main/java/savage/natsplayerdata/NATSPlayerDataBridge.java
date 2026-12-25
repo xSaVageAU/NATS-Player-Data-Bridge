@@ -1,14 +1,18 @@
 package savage.natsplayerdata;
 
 import net.fabricmc.api.ModInitializer;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import savage.natsplayerdata.commands.BridgeCommands;
 import savage.natsplayerdata.config.BridgeConfig;
+import savage.natsplayerdata.dialog.DialogPages;
+import savage.natsplayerdata.dialog.router.DialogRouter;
 import savage.natsplayerdata.events.HandshakeEvents;
 import savage.natsplayerdata.events.LifecycleEvents;
 import savage.natsplayerdata.events.PlayEvents;
+import savage.natsplayerdata.network.CustomClickActionHandler;
 
 /**
  * Main entry point for the NATS Player Data Bridge.
@@ -18,6 +22,13 @@ public class NATSPlayerDataBridge implements ModInitializer {
 	public static final String MOD_ID = "nats-player-data-bridge";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 	private static BridgeConfig config;
+
+	/** Owns the per-admin navigation stack for the dialog-based admin menu. */
+	public static final DialogRouter ROUTER = new DialogRouter();
+
+	public static Identifier id(String path) {
+		return Identifier.fromNamespaceAndPath(MOD_ID, path);
+	}
 
 	private static MinecraftServer SERVER;
 	private static boolean stopping = false;
@@ -64,6 +75,10 @@ public class NATSPlayerDataBridge implements ModInitializer {
 		PlayEvents.register();
 		HandshakeEvents.register();
 		BridgeCommands.register();
+
+		// Dialog-based admin menu: register pages, then route nav clicks through the router.
+		DialogPages.installOn(ROUTER);
+		CustomClickActionHandler.register(DialogRouter.NAV_ACTION, ROUTER::handleNav);
 
 		// Bootstrap the shared NATS connection manager (formerly the separate NATS-Fabric mod)
 		savage.natsfabric.NatsManager.LOGGER.info("[NATS-Lib] Initializing Core NATS Library");

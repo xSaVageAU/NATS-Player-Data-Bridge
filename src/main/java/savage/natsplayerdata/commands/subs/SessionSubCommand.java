@@ -85,7 +85,13 @@ public class SessionSubCommand {
         return 1;
     }
 
-    private static int cleanSession(CommandSourceStack source, String target) {
+    /**
+     * Resolves {@code target} (a UUID or player name) and force-cleans its cluster session, after an
+     * async cross-server check that it isn't actively online elsewhere. Public so the Sessions dialog
+     * can drive the same logic (via a synthesized CommandSourceStack) for a UUID it already knows,
+     * rather than duplicating the RPC-check flow.
+     */
+    public static int cleanSession(CommandSourceStack source, String target) {
         var sessions = SessionStorage.getInstance().getAllSessions();
         UUID targetUuid = null;
         String targetName = target;

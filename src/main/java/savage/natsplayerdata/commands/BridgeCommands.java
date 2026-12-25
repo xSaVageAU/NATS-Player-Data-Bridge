@@ -21,6 +21,7 @@ public class BridgeCommands {
                 // --- Delegated Sub-commands ---
                 .then(AdminSubCommand.registerInfo())
                 .then(AdminSubCommand.registerDebug())
+                .then(AdminSubCommand.registerMenu())
                 .then(SyncSubCommand.register())
                 .then(SessionSubCommand.register())
                 .then(BackupSubCommand.register())
