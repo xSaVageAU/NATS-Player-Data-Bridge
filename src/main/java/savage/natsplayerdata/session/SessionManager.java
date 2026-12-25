@@ -175,11 +175,11 @@ public class SessionManager {
         ACTIVE_LOGIN_HANDLERS.add(handler);
     }
 
-    public static boolean isLoginHandlerActive(ServerLoginPacketListenerImpl handler) {
-        return ACTIVE_LOGIN_HANDLERS.contains(handler);
-    }
-
-    public static void clearLoginHandler(ServerLoginPacketListenerImpl handler) {
-        ACTIVE_LOGIN_HANDLERS.remove(handler);
+    /**
+     * Returns true only for the first caller, who must then release the lock. Releasing it twice could
+     * free a lock that a newer login has already taken.
+     */
+    public static boolean clearLoginHandler(ServerLoginPacketListenerImpl handler) {
+        return ACTIVE_LOGIN_HANDLERS.remove(handler);
     }
 }

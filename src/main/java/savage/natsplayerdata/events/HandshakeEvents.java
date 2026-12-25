@@ -78,6 +78,8 @@ public class HandshakeEvents {
                                 "§cCluster Error: Your session is locked on another server.\n§7Please wait a moment for the cluster to self-heal."));
                         return;
                     }
+                    // From here on, a disconnect must release the lock
+                    SessionManager.markLoginHandlerActive(handler);
 
                     // 2. Determine Fetch Source (Live vs Rollback)
                     var sessionOpt = SessionStorage.getInstance().fetchSession(uuid);
@@ -94,7 +96,16 @@ public class HandshakeEvents {
 
                     // 3. Initiate Async Data Fetch
                     SyncService.requestAsyncFetch(uuid, backupRevision);
-                    SessionManager.markLoginHandlerActive(handler);
+
+                    // 4. The player may have left while the lock was being acquired. Their disconnect event has
+                    // then already fired and found nothing to release, so clean up here instead.
+                    if (!handler.isAcceptingMessages()) {
+                        SyncService.consumePendingFetch(uuid);
+                        if (SessionManager.clearLoginHandler(handler)) {
+                            NATSPlayerDataBridge.debugLog("Event: {} left before the login finished, releasing lock...", name);
+                            SessionManager.releaseLockSafely(uuid);
+                        }
+                    }
 
                 } catch (Exception e) {
                     NATSPlayerDataBridge.LOGGER.error("Handshake Error for {}: {}", uuid, e.getMessage());
@@ -112,10 +123,9 @@ public class HandshakeEvents {
                 java.util.UUID uuid = handler.resolvedUserProfile.id();
                 SyncService.consumePendingFetch(uuid);
 
-                if (!SessionManager.isLoginHandlerActive(handler))
+                if (!SessionManager.clearLoginHandler(handler))
                     return;
 
-                SessionManager.clearLoginHandler(handler);
                 var entryOpt = SessionStorage.getInstance().fetchSession(uuid);
                 String localServerId = savage.natsfabric.NatsManager.getInstance().getServerName();
 
