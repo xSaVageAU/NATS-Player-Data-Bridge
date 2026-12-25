@@ -32,13 +32,13 @@ public class HandshakeEvents {
         // --- 2. ASYNC NATS SYNC (NO TICK DROP) ---
         ServerLoginConnectionEvents.QUERY_START.register((handler, server, sender, synchronizer) -> {
             NATSPlayerDataBridge.debugLog("ServerLoginConnectionEvents.QUERY_START Triggered!");
-            java.util.UUID uuid = (handler.authenticatedProfile != null) ? handler.authenticatedProfile.id() : null;
+            java.util.UUID uuid = (handler.resolvedUserProfile != null) ? handler.resolvedUserProfile.id() : null;
             if (uuid == null)
                 return;
 
             CompletableFuture<Void> loginFuture = CompletableFuture.runAsync(() -> {
                 try {
-                    String name = handler.authenticatedProfile.name();
+                    String name = handler.resolvedUserProfile.name();
                     // 1. Acquire Local Lock (with FAIL-TO-SAFETY)
                     boolean locked = SessionManager.tryAcquireLock(uuid, name);
                     if (!locked) {
@@ -108,8 +108,8 @@ public class HandshakeEvents {
         // --- 3. HANDLE LOGIN ABORT ---
         ServerLoginConnectionEvents.DISCONNECT.register((handler, server) -> {
             NATSPlayerDataBridge.debugLog("ServerLoginConnectionEvents.DISCONNECT Triggered!");
-            if (handler.authenticatedProfile != null) {
-                java.util.UUID uuid = handler.authenticatedProfile.id();
+            if (handler.resolvedUserProfile != null) {
+                java.util.UUID uuid = handler.resolvedUserProfile.id();
                 SyncService.consumePendingFetch(uuid);
 
                 if (!SessionManager.isLoginHandlerActive(handler))
@@ -125,7 +125,7 @@ public class HandshakeEvents {
                             && localServerId.equals(session.lastServer())) {
                         NATSPlayerDataBridge.debugLog(
                                 "Event: Player disconnected during login {}, releasing orphaned lock...",
-                                handler.authenticatedProfile.name());
+                                handler.resolvedUserProfile.name());
                         CompletableFuture.runAsync(
                                 () -> SessionManager.releaseLockSafely(uuid),
                                 savage.natsfabric.NatsManager.getInstance().getExecutor());

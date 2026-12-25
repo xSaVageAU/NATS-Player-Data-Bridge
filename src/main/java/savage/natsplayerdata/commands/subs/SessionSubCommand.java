@@ -3,6 +3,8 @@ package savage.natsplayerdata.commands.subs;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
 import savage.natsfabric.NatsManager;
 import savage.natsplayerdata.session.SessionManager;
@@ -23,15 +25,15 @@ public class SessionSubCommand {
         return Commands.literal("sessions")
             // list [page]
             .then(Commands.literal("list")
-                .then(Commands.argument("page", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1))
-                    .executes(ctx -> listSessions(ctx.getSource(), com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "page"))))
+                .then(Commands.argument("page", IntegerArgument.integer(1))
+                    .executes(ctx -> listSessions(ctx.getSource(), IntegerArgument.getInteger(ctx, "page"))))
                 .executes(ctx -> listSessions(ctx.getSource(), 1)))
             
             // clean <target>
             .then(Commands.literal("clean")
-                .then(Commands.argument("target", com.mojang.brigadier.arguments.StringArgumentType.string())
+                .then(Commands.argument("target", StringArgument.string())
                     .executes(ctx -> {
-                        String target = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "target");
+                        String target = StringArgument.getString(ctx, "target");
                         return cleanSession(ctx.getSource(), target);
                     })));
     }

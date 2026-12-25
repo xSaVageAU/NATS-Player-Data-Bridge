@@ -1,11 +1,11 @@
 package savage.natsplayerdata.commands.subs;
 
-import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.GameProfileArgument;
+import net.minecraft.commands.arguments.LongArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
@@ -52,12 +52,12 @@ public class BackupSubCommand {
             // stage restore (requires confirmation)
             .then(Commands.literal("restore")
                 .then(Commands.argument("player", GameProfileArgument.gameProfile())
-                    .then(Commands.argument("revision", LongArgumentType.longArg(1))
+                    .then(Commands.argument("revision", LongArgument.longArg(1))
                         .executes(ctx -> {
                             var profiles = GameProfileArgument.getGameProfiles(ctx, "player");
                             if (profiles.isEmpty()) return 0;
                             var profile = profiles.iterator().next();
-                            long rev = LongArgumentType.getLong(ctx, "revision");
+                            long rev = LongArgument.getLong(ctx, "revision");
                             return stageRestore(ctx.getSource(), profile.id(), profile.name(), rev);
                         }))))
 
